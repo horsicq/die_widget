@@ -202,7 +202,7 @@ void DialogDIESignatures::runScript(const QString &sFunction, bool bIsDebug)
         XScanEngine::SCAN_RESULT scanResult = {};
 
         if (bIsDebug) {
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#ifdef QT_SCRIPTTOOLS_LIB
             QScriptEngineDebugger debugger(this);
             QMainWindow *debugWindow = debugger.standardWindow();
             debugWindow->setWindowModality(Qt::WindowModal);
@@ -217,7 +217,7 @@ void DialogDIESignatures::runScript(const QString &sFunction, bool bIsDebug)
         }
 
         if (bIsDebug) {
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#ifdef QT_SCRIPTTOOLS_LIB
             m_pDieScript->removeDebugger();
 #endif
         }
