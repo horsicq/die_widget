@@ -93,7 +93,7 @@ DialogDIESignatures::DialogDIESignatures(QWidget *pParent, DiE_Script *pDieScrip
     ui->comboBoxFunction->addItem("detect", "detect");
 
 #ifndef QT_SCRIPTTOOLS_LIB
-    ui->pushButtonDebug->hide();
+    ui->pushButtonDebug->setVisible(DialogDIEScriptDebugger::isAvailable());
 #endif
 
     enableControls(true);
@@ -209,9 +209,26 @@ void DialogDIESignatures::runScript(const QString &sFunction, bool bIsDebug)
             debugWindow->setWindowTitle(tr("Debugger"));
             //        debugWindow->resize(600,350);
             m_pDieScript->setDebugger(&debugger);
-#endif
-
             scanResult = m_pDieScript->scanDevice(m_pDevice, &scanOptions);
+#else
+            DialogDIEScriptDebugger debugger(this, &m_debuggerState);
+
+            getGlobalOptions()->adjustWidget(&debugger, XOptions::ID_VIEW_FONT_CONTROLS);
+            getGlobalOptions()->adjustWidget(debugger.sourceView(), XOptions::ID_VIEW_FONT_TEXTEDITS);
+            connect(m_pDieScript, SIGNAL(infoMessage(QString)), &debugger, SLOT(addMessage(QString)));
+            connect(m_pDieScript, SIGNAL(warningMessage(QString)), &debugger, SLOT(addMessage(QString)));
+            connect(m_pDieScript, SIGNAL(errorMessage(QString)), &debugger, SLOT(addMessage(QString)));
+
+            debugger.run([this, &scanOptions, &scanResult](XSCRIPTDEBUG *pScriptDebug) {
+                m_pDieScript->setScriptDebug(pScriptDebug);
+                scanResult = m_pDieScript->scanDevice(m_pDevice, &scanOptions);
+                m_pDieScript->setScriptDebug(nullptr);
+            });
+
+            if (debugger.isStopped()) {
+                scanResult.listErrors.clear();  // Only that the script was interrupted
+            }
+#endif
         } else {
             scanResult = m_pDieScript->scanDevice(m_pDevice, &scanOptions);
         }

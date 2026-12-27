@@ -25,6 +25,7 @@
 #include <QMainWindow>
 #include <QTreeWidgetItem>
 
+#include "dialogdiescriptdebugger.h"
 #include "dialogfindtext.h"
 #include "die_script.h"
 #include "xshortcutsdialog.h"
@@ -93,6 +94,7 @@ private:
     QString m_sCurrentSignatureFilePath;
     bool m_bCurrentEdited = false;
     DialogFindText::DATA m_data;
+    DialogDIEScriptDebugger::STATE m_debuggerState;
 };
 
 #endif  // DIALOGDIESIGNATURES_H

@@ -7,6 +7,7 @@ DEPENDPATH += $$PWD
 HEADERS += \
     $$PWD/dialogdiehexviewer.h \
     $$PWD/dialogdiescandirectory.h \
+    $$PWD/dialogdiescriptdebugger.h \
     $$PWD/dialogdiesignatures.h \
     $$PWD/dialogdiesignatureselapsed.h \
     $$PWD/die_highlighter.h \
@@ -18,6 +19,7 @@ HEADERS += \
 SOURCES += \
     $$PWD/dialogdiehexviewer.cpp \
     $$PWD/dialogdiescandirectory.cpp \
+    $$PWD/dialogdiescriptdebugger.cpp \
     $$PWD/dialogdiesignatures.cpp \
     $$PWD/dialogdiesignatureselapsed.cpp \
     $$PWD/die_highlighter.cpp \
