@@ -320,8 +320,10 @@ void DIE_Widget::onScanFinished()
 
     m_pModel = new ScanItemModel(&m_scanOptions, &(m_scanResult.listRecords), 3, getGlobalOptions());
     m_pModel->setParent(this);
+    m_pModel->addMessageRows();
     ui->treeViewResult->setModel(m_pModel);
     ui->treeViewResult->expandAll();
+    _collapseFindings();
 
     if (pOldModel) {
         delete pOldModel;
@@ -542,6 +544,28 @@ QString DIE_Widget::getInfoFileName(const QString &sName)
     QString sResult = XOptions::convertPathName(m_sInfoPath) + QDir::separator() + QString("html") + QDir::separator() + QString("%1.html").arg(sName);
 
     return sResult;
+}
+
+void DIE_Widget::_collapseFindings()
+{
+    // Keep the list as short as before: results start closed, with an arrow when they have findings.
+    QList<QModelIndex> listParents;
+    listParents.append(QModelIndex());
+
+    while (!listParents.isEmpty()) {
+        const QModelIndex parent = listParents.takeFirst();
+        const qint32 nNumberOfRows = m_pModel->rowCount(parent);
+
+        for (qint32 i = 0; i < nNumberOfRows; i++) {
+            const QModelIndex index = m_pModel->index(i, COLUMN_STRING, parent);
+
+            if (!index.data(Qt::UserRole + ScanItemModel::UD_MESSAGES).toStringList().isEmpty()) {
+                ui->treeViewResult->collapse(index);
+            } else if (m_pModel->rowCount(index)) {
+                listParents.append(index);
+            }
+        }
+    }
 }
 
 void DIE_Widget::copyResult()
