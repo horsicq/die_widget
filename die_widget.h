@@ -100,6 +100,7 @@ signals:
 private:
     void _updateElapsedControl(bool bControlsEnabled);
     void _refreshTagControls();
+    void _collapseFindings();
 
     Ui::DIE_Widget *ui;
     ST m_scanType;
