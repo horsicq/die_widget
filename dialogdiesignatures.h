@@ -25,7 +25,6 @@
 #include <QMainWindow>
 #include <QTreeWidgetItem>
 
-#include "dialogdiescriptdebugger.h"
 #include "dialogfindtext.h"
 #include "die_script.h"
 #include "xshortcutsdialog.h"
@@ -35,7 +34,6 @@ namespace Ui {
 class DialogDIESignatures;
 }
 
-// TODO rename DialogDieSignatures
 class DialogDIESignatures : public XShortcutsDialog {
     Q_OBJECT
 
@@ -94,7 +92,6 @@ private:
     QString m_sCurrentSignatureFilePath;
     bool m_bCurrentEdited = false;
     DialogFindText::DATA m_data;
-    DialogDIEScriptDebugger::STATE m_debuggerState;
 };
 
 #endif  // DIALOGDIESIGNATURES_H
