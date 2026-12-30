@@ -111,6 +111,12 @@ private:
     QString m_sFileName;
     XBinary::FT m_fileType;
     bool m_bProcess;
+    struct {
+        QString sFileName;
+        XBinary::FT fileType;
+        bool bScan;
+        bool bPending;
+    } m_pendingFile = {};
     QString m_sInfoPath;
     XBinary::PDSTRUCT m_pdStruct;
     QTimer *m_pTimer;

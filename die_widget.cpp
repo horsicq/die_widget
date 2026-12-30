@@ -143,6 +143,14 @@ DIE_Widget::~DIE_Widget()
 
 void DIE_Widget::setData(const QString &sFileName, bool bScan, XBinary::FT fileType)
 {
+    // Opening another file is possible while Stop is pending. The worker
+    // still owns the current file, options and result until finished().
+    if (m_bProcess) {
+        m_pendingFile = {sFileName, fileType, bScan, true};
+        stop();
+        return;
+    }
+
     clear();
 
     //    if(fileType==XBinary::FT_BINARY)
@@ -198,6 +206,9 @@ void DIE_Widget::clear()
     m_scanOptions = {};
     m_scanResult = {};
     m_bProcess = false;
+    m_listErrorsAndWarnings.clear();
+    ui->pushButtonDieLog->setText(tr("Log"));
+    ui->pushButtonDieLog->setEnabled(false);
 
     _updateElapsedControl(true);
 
@@ -211,7 +222,7 @@ void DIE_Widget::process()
     if (!m_bProcess) {
         m_bProcess = true;
         enableControls(false);
-        // ui->progressBarProgress->setValue(0);
+        m_listErrorsAndWarnings.clear();
 
         m_scanOptions.bUseCustomDatabase = true;
         m_scanOptions.bShowType = true;
@@ -260,18 +271,19 @@ void DIE_Widget::process()
         m_watcher.setFuture(future);
     } else {
         stop();
-        m_watcher.waitForFinished();
-        enableControls(true);
     }
 }
 
 void DIE_Widget::scan()
 {
-    m_listErrorsAndWarnings.clear();
-
     if (m_scanType != ST_UNKNOWN) {
         if (m_scanType == ST_FILE) {
             emit scanStarted();
+            if (XBinary::isPdStructStopped(&m_pdStruct)) {
+                m_scanResult = {};
+                emit scanFinished();
+                return;
+            }
 
             m_scanOptions.sMainDatabasePath = getGlobalOptions()->getValue(XOptions::ID_SCAN_DIE_DATABASE_MAIN_PATH).toString();
             m_scanOptions.sCustomDatabasePath = getGlobalOptions()->getValue(XOptions::ID_SCAN_DIE_DATABASE_CUSTOM_PATH).toString();
@@ -282,10 +294,6 @@ void DIE_Widget::scan()
 
             m_scanResult = m_dieScript.scanFile(m_sFileName, &m_scanOptions, &m_pdStruct);
 
-            if (m_scanResult.ftInit == XBinary::FT_COM) {
-                emit currentFileType(m_scanResult.ftInit);
-            }
-
             emit scanFinished();
         }
     }
@@ -293,7 +301,15 @@ void DIE_Widget::scan()
 
 void DIE_Widget::stop()
 {
+    if (!m_bProcess) {
+        return;
+    }
+
+    // Only the destructor must join the worker. Keep the event loop free
+    // to paint and accept input until the future reports completion.
     XBinary::setPdStructStopped(&m_pdStruct);
+    ui->pushButtonDieScanStop->setEnabled(false);
+    ui->pushButtonDieScanStop->setText(tr("Stopping..."));
 }
 
 void DIE_Widget::onScanFinished()
@@ -301,6 +317,18 @@ void DIE_Widget::onScanFinished()
     m_bProcess = false;
 
     m_pTimer->stop();
+    ui->pushButtonDieScanStop->setText(tr("Stop"));
+    ui->pushButtonDieScanStop->setEnabled(true);
+
+    if (m_pendingFile.bPending) {
+        const auto next = m_pendingFile;
+        m_pendingFile = {};
+        setData(next.sFileName, next.bScan, next.fileType);
+        if (!next.bScan) {
+            enableControls(true);
+        }
+        return;
+    }
 
     qint32 nNumberOfErrors = m_scanResult.listErrors.count() + m_listErrorsAndWarnings.count();
 
@@ -313,7 +341,6 @@ void DIE_Widget::onScanFinished()
     }
 
     ui->pushButtonDieLog->setText(sLogButtonText);
-    ui->pushButtonDieLog->setEnabled(nNumberOfErrors);
 
     // QAbstractItemModel *pOldModel = ui->treeViewResult->model();
     ScanItemModel *pOldModel = m_pModel;
@@ -347,6 +374,10 @@ void DIE_Widget::onScanFinished()
     //    ui->progressBarProgress->setMaximum(100);
     //    ui->progressBarProgress->setValue(100);
     enableControls(true);
+    // Only publish the type for the file that is still displayed.
+    if (!XBinary::isPdStructStopped(&m_pdStruct) && m_scanResult.ftInit == XBinary::FT_COM) {
+        emit currentFileType(m_scanResult.ftInit);
+    }
 }
 
 void DIE_Widget::on_pushButtonDieSignatures_clicked()
@@ -449,7 +480,7 @@ void DIE_Widget::enableControls(bool bState)
     ui->comboBoxIncludeTags->setEnabled(bState);
     ui->comboBoxExcludeTags->setEnabled(bState);
     ui->pushButtonDieSignatures->setEnabled(bState);
-    ui->pushButtonDieLog->setEnabled(bState);
+    ui->pushButtonDieLog->setEnabled(bState && (!m_scanResult.listErrors.isEmpty() || !m_listErrorsAndWarnings.isEmpty()));
     ui->pushButtonDieExtraInformation->setEnabled(bState);
     _updateElapsedControl(bState);
     ui->pushButtonDieScanDirectory->setEnabled(bState);
@@ -689,9 +720,7 @@ void DIE_Widget::on_pushButtonDieScanStart_clicked()
 
 void DIE_Widget::on_pushButtonDieScanStop_clicked()
 {
-    ui->pushButtonDieScanStop->setEnabled(false);
-    process();
-    ui->pushButtonDieScanStop->setEnabled(true);
+    stop();
 }
 
 void DIE_Widget::handleErrorString(const QString &sErrorString)
